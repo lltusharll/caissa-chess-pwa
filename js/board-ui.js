@@ -1,9 +1,8 @@
 /**
- * Caissa Board UI — Crisp SVG Pieces, Pointer Drag/Click, Arrows & Blindfold Modes
+ * Caissa Board UI — Crisp SVG Pieces, Drag-and-Drop + Click-to-Move, Arrows & Badges
  */
 import { FILES, RANKS, idxToSq, isLightSquare, pieceColor } from './chess-core.js';
 
-// Clean, modern Staunton-inspired SVG pieces
 export function getPieceSvg(piece) {
   const isW = piece === piece.toUpperCase();
   const fill = isW ? '#ffffff' : '#1b1e23';
@@ -65,18 +64,17 @@ export class BoardUI {
     this.onSquareClick = onSquareClick;
     this.flipped = false;
     this.selectedSq = -1;
-    this.legalTargets = new Map(); // toSq -> move[]
-    this.lastMove = null; // { from, to }
+    this.legalTargets = new Map();
+    this.lastMove = null;
     this.checkSq = -1;
-    this.blindfoldMode = 'normal'; // 'normal' | 'ghost' | 'own' | 'enemy' | 'full' | 'no-coords'
-    this.playerColor = 'w';
     this.showCoords = true;
     this.userHighlights = new Set();
-    this.arrows = []; // { from, to, color }
-    this.badge = null; // { sq, symbol, color }
+    this.arrows = [];
+    this.badge = null;
     this.interactive = true;
 
     this._rightDragStart = -1;
+    this._drag = null; // { sq, piece, startX, startY, active, ghostEl, size }
     this._bindEvents();
   }
 
@@ -95,7 +93,7 @@ export class BoardUI {
       if (e.button !== 0) return;
 
       // Clear user drawings on left click
-      if (this.userHighlights.size > 0 || this.arrows.length > 0) {
+      if (this.userHighlights.size > 0 || this.arrows.some((a) => !a.system)) {
         this.userHighlights.clear();
         this.arrows = this.arrows.filter((a) => a.system);
         this._renderArrows();
@@ -107,13 +105,57 @@ export class BoardUI {
         if (handled) return;
       }
 
-      if (!this.interactive) return;
-      this._handleSquareSelect(sq);
+      if (!this.interactive || !this.game) return;
+
+      const p = this.game.board[sq];
+      // Start potential drag if clicking a piece of the side to move
+      if (p && pieceColor(p) === this.game.turn) {
+        const rect = sqEl.getBoundingClientRect();
+        this._drag = {
+          sq,
+          piece: p,
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghostEl: null,
+          size: rect.width
+        };
+        this.selectedSq = sq;
+        this.legalTargets.clear();
+        for (const m of this.game.legalMoves(sq)) {
+          if (!this.legalTargets.has(m.to)) this.legalTargets.set(m.to, []);
+          this.legalTargets.get(m.to).push(m);
+        }
+        this.render();
+      } else {
+        this._handleSquareSelect(sq);
+      }
     });
 
-    this.container.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointermove', (e) => {
+      if (!this._drag) return;
+      const dist = Math.hypot(e.clientX - this._drag.startX, e.clientY - this._drag.startY);
+      if (!this._drag.active && dist > 5) {
+        this._drag.active = true;
+        const ghost = document.createElement('div');
+        ghost.className = 'drag-ghost';
+        ghost.style.width = `${this._drag.size}px`;
+        ghost.style.height = `${this._drag.size}px`;
+        ghost.innerHTML = getPieceSvg(this._drag.piece);
+        document.body.appendChild(ghost);
+        this._drag.ghostEl = ghost;
+        const originEl = this.container.querySelector(`.square[data-sq="${this._drag.sq}"]`);
+        if (originEl) originEl.classList.add('drag-origin');
+      }
+      if (this._drag.active && this._drag.ghostEl) {
+        this._drag.ghostEl.style.left = `${e.clientX}px`;
+        this._drag.ghostEl.style.top = `${e.clientY}px`;
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
       if (e.button === 2 && this._rightDragStart >= 0) {
-        const sqEl = e.target.closest('.square');
+        const sqEl = e.target.closest?.('.square');
         if (sqEl) {
           const endSq = parseInt(sqEl.dataset.sq, 10);
           if (endSq === this._rightDragStart) {
@@ -126,6 +168,38 @@ export class BoardUI {
           }
         }
         this._rightDragStart = -1;
+        return;
+      }
+
+      if (!this._drag) return;
+      const drag = this._drag;
+      this._drag = null;
+
+      if (drag.ghostEl) drag.ghostEl.remove();
+      const originEl = this.container.querySelector(`.square[data-sq="${drag.sq}"]`);
+      if (originEl) originEl.classList.remove('drag-origin');
+
+      if (drag.active) {
+        const els = document.elementsFromPoint(e.clientX, e.clientY);
+        const targetSqEl = els.find((el) => el.classList?.contains('square'));
+        if (targetSqEl) {
+          const toSq = parseInt(targetSqEl.dataset.sq, 10);
+          if (toSq !== drag.sq && this.legalTargets.has(toSq)) {
+            const moves = this.legalTargets.get(toSq);
+            if (moves.length > 1 && moves[0].promotion) {
+              this._showPromotionPicker(moves);
+            } else {
+              this.selectedSq = -1;
+              this.legalTargets.clear();
+              this.onMove?.(moves[0]);
+            }
+            return;
+          }
+        }
+        // Snap back if invalid drop
+        this.selectedSq = -1;
+        this.legalTargets.clear();
+        this.render();
       }
     });
   }
@@ -230,8 +304,7 @@ export class BoardUI {
       if (this.checkSq === sq) sqEl.classList.add('in-check');
       if (this.userHighlights.has(sq)) sqEl.classList.add('user-highlight');
 
-      // Coordinates
-      if (this.showCoords && this.blindfoldMode !== 'no-coords') {
+      if (this.showCoords) {
         if (visF === 0) {
           const rankLbl = document.createElement('span');
           rankLbl.className = 'coord-rank';
@@ -246,34 +319,17 @@ export class BoardUI {
         }
       }
 
-      // Piece rendering with Blindfold modes
       const p = this.game.board[sq];
       if (p) {
-        const pCol = pieceColor(p);
-        let showPiece = true;
-        if (this.blindfoldMode === 'full') showPiece = false;
-        else if (this.blindfoldMode === 'own' && pCol !== this.playerColor) showPiece = false;
-        else if (this.blindfoldMode === 'enemy' && pCol === this.playerColor) showPiece = false;
-
-        if (showPiece) {
-          if (this.blindfoldMode === 'ghost') {
-            const dot = document.createElement('div');
-            dot.className = `ghost-dot ${pCol}`;
-            sqEl.appendChild(dot);
-          } else {
-            sqEl.insertAdjacentHTML('beforeend', getPieceSvg(p));
-          }
-        }
+        sqEl.insertAdjacentHTML('beforeend', getPieceSvg(p));
       }
 
-      // Legal move indicator
       if (this.legalTargets.has(sq)) {
         const ind = document.createElement('div');
         ind.className = p ? 'legal-ring' : 'legal-dot';
         sqEl.appendChild(ind);
       }
 
-      // Classification badge
       if (this.badge && this.badge.sq === sq) {
         const b = document.createElement('div');
         b.className = 'sq-badge';
@@ -299,6 +355,7 @@ export class BoardUI {
     svg.innerHTML = `<defs>
       <marker id="arr-green" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#22c55e" /></marker>
       <marker id="arr-blue" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#3b82f6" /></marker>
+      <marker id="arr-red" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#ef4444" /></marker>
       <marker id="arr-amber" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#f59e0b" /></marker>
     </defs>`;
 
@@ -318,7 +375,10 @@ export class BoardUI {
       const ux = dx / len, uy = dy / len;
       const x2 = p2.x - ux * 18;
       const y2 = p2.y - uy * 18;
-      const marker = a.color === '#3b82f6' ? 'url(#arr-blue)' : a.color === '#f59e0b' ? 'url(#arr-amber)' : 'url(#arr-green)';
+      const marker =
+        a.color === '#3b82f6' ? 'url(#arr-blue)' :
+        a.color === '#ef4444' ? 'url(#arr-red)' :
+        a.color === '#f59e0b' ? 'url(#arr-amber)' : 'url(#arr-green)';
 
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', p1.x);
