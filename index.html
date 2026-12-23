@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Caissa — Minimalist Chess, Stockfish Analysis & Blindfold Trainer</title>
-  <meta name="description" content="Modern minimalist Chess PWA with Stockfish & custom UCI engine support, full game analysis, brilliant move detection, play vs computer, and blindfold chess training." />
+  <title>Caissa — Minimalist Chess, Stockfish Analysis & Game Review</title>
+  <meta name="description" content="Modern minimalist Chess PWA with Stockfish & custom UCI engine support, full game analysis, brilliant move detection, Lichess/Chess.com import, and play vs computer." />
   <meta name="theme-color" content="#111317" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -29,7 +29,7 @@
       <nav class="mode-nav" aria-label="Primary modes">
         <button id="nav-play" class="nav-btn active" data-mode="play">Play</button>
         <button id="nav-analyze" class="nav-btn" data-mode="analyze">Analyze</button>
-        <button id="nav-blindfold" class="nav-btn" data-mode="blindfold">Blindfold</button>
+        <button id="nav-games" class="nav-btn" data-mode="games">Games</button>
         <button id="nav-editor" class="nav-btn" data-mode="editor">Editor</button>
       </nav>
 
@@ -83,15 +83,6 @@
             <div class="board-frame" id="board-frame">
               <div id="board-container" class="board-container" role="grid" aria-label="Chessboard"></div>
 
-              <!-- No-Board Blindfold Overlay -->
-              <div id="noboard-overlay" class="noboard-overlay hidden">
-                <div class="noboard-content">
-                  <span class="noboard-badge">Blindfold · No Board</span>
-                  <div class="noboard-last-move" id="noboard-last-move">Game Start</div>
-                  <div class="noboard-turn" id="noboard-turn">White to move</div>
-                </div>
-              </div>
-
               <!-- Promotion Picker Modal -->
               <div id="promotion-modal" class="promotion-modal hidden" role="dialog" aria-label="Choose promotion piece">
                 <div class="promotion-choices" id="promotion-choices"></div>
@@ -110,34 +101,33 @@
               <div class="player-clock" id="bottom-clock">10:00</div>
             </div>
 
-            <!-- Quick Controls & SAN Input -->
+            <!-- Full-Width Navigation & Quick Controls -->
             <div class="board-controls">
-              <div class="nav-controls">
+              <div class="nav-controls full-bar">
                 <button id="btn-first" class="ctrl-btn" title="First Move (Home)" aria-label="First move">⏮</button>
                 <button id="btn-prev" class="ctrl-btn" title="Previous Move (Left Arrow)" aria-label="Previous move">◀</button>
                 <button id="btn-next" class="ctrl-btn" title="Next Move (Right Arrow)" aria-label="Next move">▶</button>
                 <button id="btn-last" class="ctrl-btn" title="Latest Move (End)" aria-label="Last move">⏭</button>
-                <button id="btn-flip" class="ctrl-btn" title="Flip Board (F)" aria-label="Flip board">⇅</button>
+                <button id="btn-flip" class="ctrl-btn" title="Switch Board Side (F)" aria-label="Switch board side">⇅</button>
                 <button id="btn-hint" class="ctrl-btn" title="Show Best Move Hint" aria-label="Hint">💡</button>
                 <button id="btn-takeback" class="ctrl-btn" title="Takeback Move" aria-label="Takeback">↩</button>
               </div>
 
-              <form id="san-form" class="san-form" autocomplete="off">
-                <input id="san-input" type="text" class="san-input" placeholder="Move (e.g. Nf3, O-O)" aria-label="Enter move in algebraic notation" />
-                <button type="button" id="btn-voice-move" class="ctrl-btn" title="Voice Move Input (Web Speech)" aria-label="Voice move">🎙</button>
-                <button type="submit" class="ctrl-btn primary-tint" title="Play Move">↵</button>
+              <form id="san-form" class="san-form full-bar" autocomplete="off">
+                <input id="san-input" type="text" class="san-input" placeholder="Enter move in SAN (e.g. Nf3, O-O, e4)" aria-label="Enter move in algebraic notation" />
+                <button type="submit" class="ctrl-btn primary-tint" title="Play Move">Play ↵</button>
               </form>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Side Panel (Mode-specific Controls + Move List + Analysis + Blindfold) -->
+      <!-- Side Panel (Mode-specific Controls + Move List + Analysis) -->
       <aside class="side-panel" aria-label="Game controls and analysis">
         <!-- Mobile Panel Tabs -->
         <div class="mobile-tabs">
           <button class="m-tab active" data-panel="panel-main">Controls</button>
-          <button class="m-tab" data-panel="panel-moves">Moves & Eval</button>
+          <button class="m-tab" data-panel="panel-moves">Moves &amp; Lines</button>
         </div>
 
         <!-- Panel 1: Mode-specific Controls -->
@@ -146,7 +136,7 @@
           <div id="view-play" class="mode-view">
             <div class="panel-header">
               <h2>Play Computer</h2>
-              <span class="badge-subtle" id="play-status-badge">Ready</span>
+              <span class="badge-subtle" id="play-status-badge">Not Started</span>
             </div>
 
             <div class="form-group">
@@ -177,20 +167,9 @@
               <input id="elo-slider" type="range" min="400" max="3200" step="100" value="1500" class="range-input" />
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Blindfold Assist</label>
-              <select id="play-blindfold-select" class="select-input">
-                <option value="normal">Normal Board</option>
-                <option value="ghost">Ghost Dots (Hide Piece Types)</option>
-                <option value="own">Show Own Pieces Only</option>
-                <option value="enemy">Show Enemy Pieces Only</option>
-                <option value="full">Full Blindfold (Invisible Pieces)</option>
-                <option value="noboard">No Board (Notation Only)</option>
-              </select>
-            </div>
-
-            <div class="action-row">
-              <button id="btn-new-game" class="btn-primary full-width">New Game</button>
+            <div class="action-row two-col">
+              <button id="btn-new-game" class="btn-primary">Start Game</button>
+              <button id="btn-flip-play" class="btn-secondary">Switch Side ⇅</button>
             </div>
             <div class="action-row two-col">
               <button id="btn-resign" class="btn-secondary">Resign</button>
@@ -201,46 +180,73 @@
           <!-- ANALYZE MODE -->
           <div id="view-analyze" class="mode-view hidden">
             <div class="panel-header">
-              <h2>Analysis & Review</h2>
-              <label class="toggle-switch" title="Toggle Live Engine Analysis">
-                <input type="checkbox" id="toggle-live-engine" checked />
-                <span class="toggle-slider"></span>
-              </label>
+              <h2>Analysis &amp; Review</h2>
+              <div class="header-toggles">
+                <label class="toggle-switch" title="Toggle Live Engine Analysis">
+                  <input type="checkbox" id="toggle-live-engine" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
             </div>
 
-            <!-- Engine Lines (MultiPV) -->
+            <!-- Analysis Quick Options Row -->
+            <div class="analysis-options-row">
+              <div class="opt-item">
+                <label for="analyze-lines-select" class="mono-xs">Lines:</label>
+                <select id="analyze-lines-select" class="mini-select">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3" selected>3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </div>
+              <button id="btn-toggle-evalbar" class="mini-btn active" title="Show/Hide Evaluation Bar">Eval Bar</button>
+              <button id="btn-toggle-arrows" class="mini-btn active" title="Show/Hide Best Move Arrow">Arrow</button>
+              <button id="btn-show-threat" class="mini-btn" title="Show Opponent Threat">Threat</button>
+            </div>
+
+            <!-- Engine Lines (3+ Lines like Lichess/Chess.com) -->
             <div class="engine-lines-card" id="engine-lines-card">
               <div class="engine-meta-row">
                 <span id="analysis-engine-name" class="mono-xs">Engine</span>
-                <span id="analysis-depth" class="mono-xs">Depth 0</span>
+                <span id="analysis-depth" class="mono-xs">Depth 0 · 0 kn/s</span>
               </div>
               <div id="pv-list" class="pv-list">
-                <div class="pv-empty">Make a move or enable engine to see lines</div>
+                <div class="pv-empty">Enable engine to view top 3 lines</div>
               </div>
             </div>
 
             <!-- Game Review Controls -->
             <div class="review-actions">
-              <button id="btn-run-review" class="btn-primary full-width">Run Game Review</button>
+              <button id="btn-run-review" class="btn-primary full-width">Run Full Game Review</button>
               <div id="review-progress-wrap" class="progress-wrap hidden">
                 <div class="progress-bar"><div id="review-progress-fill" class="progress-fill"></div></div>
                 <span id="review-progress-text" class="mono-xs">Analyzing 0/0...</span>
               </div>
             </div>
 
-            <!-- Review Summary -->
+            <!-- Review Summary & Filterable Classifications -->
             <div id="review-summary" class="review-summary hidden">
               <div class="accuracy-row">
                 <div class="acc-box">
                   <span class="acc-label">White</span>
                   <span class="acc-val" id="acc-white">--%</span>
+                  <span class="acc-acpl" id="acpl-white">ACPL --</span>
                 </div>
                 <div class="acc-box">
                   <span class="acc-label">Black</span>
                   <span class="acc-val" id="acc-black">--%</span>
+                  <span class="acc-acpl" id="acpl-black">ACPL --</span>
                 </div>
               </div>
+              <div class="filter-hint mono-xs">Click any badge below to filter &amp; jump to moves:</div>
               <div id="classification-counts" class="class-counts"></div>
+              <div class="action-row two-col" style="margin-top:8px;">
+                <button id="btn-next-mistake" class="btn-secondary">Next Mistake</button>
+                <button id="btn-retry-mistake" class="btn-secondary">Retry Move</button>
+              </div>
+              <div id="retry-feedback" class="retry-feedback hidden"></div>
             </div>
 
             <!-- Eval Graph -->
@@ -249,50 +255,23 @@
             </div>
 
             <div class="action-row two-col">
-              <button id="btn-open-pgn" class="btn-secondary">Import / Export PGN</button>
-              <button id="btn-toggle-arrows" class="btn-secondary">Best Arrow: On</button>
+              <button id="btn-open-pgn" class="btn-secondary">Import Lichess / PGN</button>
+              <button id="btn-play-from-here" class="btn-secondary">Play from Here</button>
             </div>
           </div>
 
-          <!-- BLINDFOLD TRAINER MODE -->
-          <div id="view-blindfold" class="mode-view hidden">
+          <!-- SAVED GAMES & IMPORT MODE -->
+          <div id="view-games" class="mode-view hidden">
             <div class="panel-header">
-              <h2>Blindfold Lab</h2>
-              <span class="badge-subtle" id="bf-streak">Streak: 0</span>
+              <h2>Saved Games</h2>
+              <button id="btn-clear-games" class="text-btn">Clear All</button>
             </div>
-
-            <div class="form-group">
-              <label class="form-label">Training Drill</label>
-              <div class="drill-grid" id="drill-selector">
-                <button class="drill-btn active" data-drill="coords">Coordinates</button>
-                <button class="drill-btn" data-drill="colors">Square Color</button>
-                <button class="drill-btn" data-drill="knight">Knight Path</button>
-                <button class="drill-btn" data-drill="diagonal">Lines & Diagonals</button>
-                <button class="drill-btn" data-drill="memory">Memory</button>
-                <button class="drill-btn" data-drill="tactics">Blindfold Tactics</button>
-              </div>
+            <div class="action-row two-col" style="margin-bottom:10px;">
+              <button id="btn-games-import" class="btn-primary">Import Lichess / Chess.com</button>
+              <button id="btn-games-export" class="btn-secondary">Export Current PGN</button>
             </div>
-
-            <div id="bf-drill-stage" class="bf-stage">
-              <div id="bf-prompt" class="bf-prompt">Click the target square</div>
-              <div id="bf-subprompt" class="bf-subprompt">Target: e4</div>
-              <div id="bf-controls" class="bf-controls"></div>
-              <div id="bf-feedback" class="bf-feedback"></div>
-            </div>
-
-            <div class="bf-stats-row">
-              <div class="stat-mini"><span class="stat-k">Score</span><span class="stat-v" id="bf-score">0</span></div>
-              <div class="stat-mini"><span class="stat-k">Accuracy</span><span class="stat-v" id="bf-acc">100%</span></div>
-              <div class="stat-mini"><span class="stat-k">Best</span><span class="stat-v" id="bf-best">0</span></div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">Board Visibility</label>
-              <select id="bf-visibility-select" class="select-input">
-                <option value="normal">Show Coordinates / Board</option>
-                <option value="no-coords">Unmarked Board (No Labels)</option>
-                <option value="full">Full Blindfold</option>
-              </select>
+            <div id="saved-games-list" class="saved-games-list">
+              <div class="pv-empty">No completed games saved yet. Finish a game to save it automatically.</div>
             </div>
           </div>
 
@@ -303,9 +282,7 @@
               <button id="btn-editor-clear" class="text-btn">Clear</button>
             </div>
 
-            <div class="editor-palette" id="editor-palette">
-              <!-- Populated by JS -->
-            </div>
+            <div class="editor-palette" id="editor-palette"></div>
 
             <div class="form-group">
               <label class="form-label">Side to Move</label>
@@ -342,6 +319,7 @@
           <div class="opening-bar" id="opening-bar">
             <span class="eco-code" id="eco-code">A00</span>
             <span class="opening-name" id="opening-name">Starting Position</span>
+            <span id="active-filter-chip" class="filter-chip hidden"></span>
           </div>
           <div id="move-list" class="move-list" aria-label="Move list"></div>
           <div class="board-theme-bar">
@@ -364,7 +342,7 @@
         <button class="icon-btn modal-close" data-close="engine-modal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p class="modal-desc">Run Stockfish WASM in-browser, use the built-in offline UCI engine, load any custom `.js`/`.wasm` worker, or bridge a native desktop UCI engine (Stockfish 17, Leela, Komodo) via WebSocket.</p>
+        <p class="modal-desc">Run Stockfish WASM in-browser, import any `.js` UCI engine file, use the built-in offline engine, or bridge a native desktop binary via WebSocket.</p>
 
         <div class="form-group">
           <label class="form-label" for="engine-source-select">Active Engine</label>
@@ -380,7 +358,7 @@
         <div id="engine-import-group" class="form-group hidden">
           <label class="form-label" for="engine-file-input">Select Engine Worker (.js) from Device</label>
           <input id="engine-file-input" type="file" accept=".js,.mjs" class="file-input" />
-          <small class="hint-text">Import any single-file Stockfish WASM/JS worker (e.g. <code>stockfish.js</code>) directly from your phone or computer — no terminal commands required.</small>
+          <small class="hint-text">Import any single-file Stockfish WASM/JS worker directly from your phone or computer — no terminal commands required.</small>
         </div>
 
         <div id="engine-ws-group" class="form-group hidden">
@@ -409,30 +387,49 @@
       </div>
       <div class="modal-footer">
         <button class="btn-secondary modal-close" data-close="engine-modal">Cancel</button>
-        <button id="btn-apply-engine" class="btn-primary">Connect & Apply</button>
+        <button id="btn-apply-engine" class="btn-primary">Connect &amp; Apply</button>
       </div>
     </div>
   </div>
 
-  <!-- PGN / FEN Modal -->
+  <!-- Import / Export Modal (Lichess, Chess.com, PGN, FEN) -->
   <div id="pgn-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pgn-modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="pgn-modal-title">Import / Export PGN & FEN</h3>
+        <h3 id="pgn-modal-title">Import &amp; Export Games</h3>
         <button class="icon-btn modal-close" data-close="pgn-modal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label" for="modal-fen-input">Current FEN</label>
+          <label class="form-label" for="lichess-url-input">Lichess Game URL or ID</label>
+          <div class="input-with-btn">
+            <input id="lichess-url-input" type="text" class="text-input mono-xs" placeholder="https://lichess.org/abcdefgh" />
+            <button id="btn-fetch-lichess" class="btn-secondary">Fetch</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="chesscom-user-input">Chess.com Username (Recent Games)</label>
+          <div class="input-with-btn">
+            <input id="chesscom-user-input" type="text" class="text-input" placeholder="e.g. hikaru" />
+            <button id="btn-fetch-chesscom" class="btn-secondary">Load</button>
+          </div>
+          <div id="chesscom-games-list" class="remote-games-list hidden"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="modal-fen-input">FEN</label>
           <div class="input-with-btn">
             <input id="modal-fen-input" type="text" class="text-input mono-xs" />
             <button id="btn-load-fen" class="btn-secondary">Load FEN</button>
           </div>
         </div>
+
         <div class="form-group">
           <label class="form-label" for="modal-pgn-input">PGN</label>
-          <textarea id="modal-pgn-input" rows="7" class="textarea-input mono-xs" placeholder="Paste PGN here..."></textarea>
+          <textarea id="modal-pgn-input" rows="5" class="textarea-input mono-xs" placeholder="Paste PGN here..."></textarea>
         </div>
+        <div id="import-status" class="mono-xs"></div>
       </div>
       <div class="modal-footer">
         <button id="btn-copy-pgn" class="btn-secondary">Copy PGN</button>
