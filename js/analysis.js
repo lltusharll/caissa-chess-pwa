@@ -129,6 +129,7 @@ export async function runFullGameReview(history, startFen, engineManager, onProg
   const moveReviews = [];
   const counts = {};
   let wAccSum = 0, wCount = 0, bAccSum = 0, bCount = 0;
+  let wCplSum = 0, bCplSum = 0;
 
   for (let i = 0; i < history.length; i++) {
     const m = history[i];
@@ -155,13 +156,18 @@ export async function runFullGameReview(history, startFen, engineManager, onProg
       inOpeningBook: i < 8
     });
 
+    const cpBefore = moverColor === 'w' ? beforeEval.cp : -beforeEval.cp;
+    const cpAfter = moverColor === 'w' ? afterEval.cp : -afterEval.cp;
+    const cpl = Math.max(0, Math.min(1000, (cpBefore || 0) - (cpAfter || 0)));
+
     counts[cls.type] = (counts[cls.type] || 0) + 1;
-    if (moverColor === 'w') { wAccSum += cls.accuracy; wCount++; }
-    else { bAccSum += cls.accuracy; bCount++; }
+    if (moverColor === 'w') { wAccSum += cls.accuracy; wCplSum += cpl; wCount++; }
+    else { bAccSum += cls.accuracy; bCplSum += cpl; bCount++; }
 
     moveReviews.push({
       ply: i + 1,
       ...cls,
+      cpl,
       bestUci: beforeEval.bestUci
     });
   }
@@ -171,7 +177,9 @@ export async function runFullGameReview(history, startFen, engineManager, onProg
     moveReviews,
     counts,
     whiteAccuracy: wCount ? Math.round(wAccSum / wCount) : 100,
-    blackAccuracy: bCount ? Math.round(bAccSum / bCount) : 100
+    blackAccuracy: bCount ? Math.round(bAccSum / bCount) : 100,
+    whiteAcpl: wCount ? Math.round(wCplSum / wCount) : 0,
+    blackAcpl: bCount ? Math.round(bCplSum / bCount) : 0
   };
 }
 
