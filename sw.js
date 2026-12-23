@@ -1,4 +1,4 @@
-const CACHE_NAME = 'caissa-chess-v1';
+const CACHE_NAME = 'caissa-chess-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,7 +9,6 @@ const APP_SHELL = [
   './js/engine-worker.js',
   './js/engine-manager.js',
   './js/analysis.js',
-  './js/blindfold.js',
   './js/board-ui.js',
   './js/app.js',
   './icons/icon.svg',
