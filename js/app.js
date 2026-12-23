@@ -1081,6 +1081,15 @@ function bindModals() {
     }
   };
 
+  document.getElementById('pgn-file-input').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    document.getElementById('modal-pgn-input').value = text;
+    document.getElementById('import-status').textContent = `Loaded ${file.name} — opening in Analyze...`;
+    document.getElementById('btn-load-pgn').click();
+  };
+
   document.getElementById('btn-load-pgn').onclick = () => {
     try {
       const pgn = document.getElementById('modal-pgn-input').value.trim();
